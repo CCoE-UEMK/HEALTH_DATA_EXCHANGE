@@ -6,7 +6,7 @@ import { BrowserProvider, Contract } from 'ethers'
 import healthExchangeAbi from '../../../../artifacts/contracts/HealthExchange.sol/HealthExchange.json'
 import { useNavigate } from 'react-router-dom'
 
-const CONTRACT_ADDRESS = '0x9A9f2CCfdE556A7E9Ff0848998Aa4a0CFD8863AE'
+const CONTRACT_ADDRESS = '0x5FbDB2315678afecb367f032d93F642f64180aa3'
 
 const Login = () => {
   const [loading, setLoading] = useState(false)

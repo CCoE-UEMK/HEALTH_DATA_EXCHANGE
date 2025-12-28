@@ -56,6 +56,35 @@ const PatientPermissions = () => {
     }
   }
 
+  const verifyCurrentUser = async () => {
+    if (!user) return
+    
+    try {
+      console.log('🔍 Verifying current user data...')
+      console.log('Current user from state:', user)
+      
+      const result = await getUserByHhNumber(user.hhNumber)
+      if (result.success) {
+        console.log('✅ User verification:', {
+          storedUser: user,
+          blockchainUser: result.user,
+          walletMatch: result.user.wallet.toLowerCase() === user.wallet.toLowerCase(),
+          hhNumberMatch: result.user.hhNumber === user.hhNumber
+        })
+        
+        if (result.user.wallet.toLowerCase() !== user.wallet.toLowerCase()) {
+          setError(`⚠️ Wallet mismatch! Stored: ${user.wallet}, Blockchain: ${result.user.wallet}`)
+        }
+      } else {
+        console.error('❌ User verification failed:', result.error)
+        setError(`User verification failed: ${result.error}`)
+      }
+    } catch (err) {
+      console.error('❌ Error verifying user:', err)
+      setError(`Error verifying user: ${err.message}`)
+    }
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!/^\d{6}$/.test(granteeHhNumber)) {
@@ -80,6 +109,14 @@ const PatientPermissions = () => {
     setError('')
     
     try {
+      console.log('🔍 Debug Grant Access:', {
+        action,
+        patientHhNumber: user.hhNumber,
+        granteeHhNumber: granteeHhNumber,
+        userWallet: user.wallet,
+        userName: user.name
+      })
+      
       let result
       if (action === 'grant') {
         result = await grantAccess(user.hhNumber, granteeHhNumber)
@@ -203,6 +240,23 @@ const PatientPermissions = () => {
               {loading ? 'Processing...' : `${action === 'grant' ? 'Grant' : 'Revoke'} Access`}
             </button>
           </form>
+
+          {/* Debug Section - Remove in production */}
+          <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <h3 className="text-yellow-800 font-semibold mb-2">🐛 Debug Information</h3>
+            <button
+              onClick={verifyCurrentUser}
+              className="px-3 py-1 bg-yellow-600 text-white rounded hover:bg-yellow-700 transition text-sm"
+            >
+              Verify Current User Data
+            </button>
+            {user && (
+              <div className="mt-2 text-xs text-yellow-700">
+                <p><strong>Current User:</strong> {user.name} (HH: {user.hhNumber})</p>
+                <p><strong>Wallet:</strong> {user.wallet}</p>
+              </div>
+            )}
+          </div>
           
           {message && (
             <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded text-green-800">

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import LogoutButton from '../../components/LogoutButton'
 import { addReportToPatient } from '../../utils/contract'
-import { uploadToPinata } from '../../utils/pinata'
+import { uploadEncryptedFile } from '../../utils/encryptedFileHandler'
 
 const AddPrescription = () => {
   const navigate = useNavigate()
@@ -61,18 +61,31 @@ const AddPrescription = () => {
 
     try {
       let cid = ''
+      let encryptionIV = ''
+      let fileHash = ''
       
       if (includeReport && selectedFile) {
-        // Upload file to IPFS
-        const uploadResult = await uploadToPinata(selectedFile)
-        if (!uploadResult.success) {
-          throw new Error(uploadResult.error)
+        // Encrypt and upload file to IPFS using PATIENT's wallet for encryption
+        // This ensures the patient can decrypt the file later
+        const encryptedUploadResult = await uploadEncryptedFile(selectedFile, patient.wallet, {
+          name: selectedFile.name,
+          description: `Prescription file for patient ${patient.name}`,
+          doctorHhNumber: user.hhNumber,
+          patientHhNumber: patient.hhNumber,
+          uploadDate: new Date().toISOString()
+        })
+        
+        if (!encryptedUploadResult.success) {
+          throw new Error(`Encrypted upload failed: ${encryptedUploadResult.error}`)
         }
-        cid = uploadResult.ipfsHash
+        
+        cid = encryptedUploadResult.ipfsHash
+        encryptionIV = encryptedUploadResult.encryptionIV
+        fileHash = encryptedUploadResult.fileHash
       }
 
       // Doctor uploads prescription as a report for the patient using addReportToPatient
-      const result = await addReportToPatient(patient.hhNumber, cid, description)
+      const result = await addReportToPatient(patient.hhNumber, cid, description, encryptionIV, fileHash)
       if (!result.success) {
         throw new Error(result.error)
       }
@@ -197,7 +210,7 @@ const AddPrescription = () => {
                   required={includeReport}
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Supported formats: PDF, DOC, DOCX, JPG, JPEG, PNG
+                  🔒 Files are encrypted before upload. Supported formats: PDF, DOC, DOCX, JPG, JPEG, PNG
                 </p>
               </div>
             )}

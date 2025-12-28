@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import LogoutButton from '../../components/LogoutButton'
-import { uploadToPinata } from '../../utils/pinata'
+import { uploadEncryptedFile } from '../../utils/encryptedFileHandler'
 import { uploadReport } from '../../utils/contract'
 
 const PatientUpload = () => {
@@ -53,28 +53,33 @@ const PatientUpload = () => {
     setError('')
     
     try {
-      // Step 1: Upload file to Pinata IPFS
-      setMessage('Uploading file to IPFS...')
-      const pinataResult = await uploadToPinata(selectedFile, {
+      // Step 1: Encrypt and upload file to IPFS
+      setMessage('Encrypting and uploading file to IPFS...')
+      const encryptedUploadResult = await uploadEncryptedFile(selectedFile, user.wallet, {
         name: selectedFile.name,
         description: description,
         patientHhNumber: user.hhNumber,
         uploadDate: new Date().toISOString()
       })
       
-      if (!pinataResult.success) {
-        throw new Error(`IPFS upload failed: ${pinataResult.error}`)
+      if (!encryptedUploadResult.success) {
+        throw new Error(`Encrypted upload failed: ${encryptedUploadResult.error}`)
       }
       
-      // Step 2: Store IPFS hash on blockchain
-      setMessage('Storing report on blockchain...')
-      const blockchainResult = await uploadReport(pinataResult.ipfsHash, description)
+      // Step 2: Store encrypted file info on blockchain
+      setMessage('Storing encrypted report on blockchain...')
+      const blockchainResult = await uploadReport(
+        encryptedUploadResult.ipfsHash, 
+        description,
+        encryptedUploadResult.encryptionIV,
+        encryptedUploadResult.fileHash
+      )
       
       if (!blockchainResult.success) {
         throw new Error(`Blockchain upload failed: ${blockchainResult.error}`)
       }
       
-      setMessage('Report uploaded successfully!')
+      setMessage('Encrypted report uploaded successfully!')
       
       // Reset form
       setSelectedFile(null)
@@ -172,7 +177,7 @@ const PatientUpload = () => {
           
           <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
             <p className="text-blue-800 text-sm">
-              <strong>Note:</strong> Reports are uploaded to IPFS for secure, decentralized storage and then referenced on the blockchain.
+              <strong>🔒 Security Note:</strong> Reports are encrypted before upload to IPFS for maximum security. Only you and authorized healthcare providers can decrypt and view your files.
             </p>
           </div>
         </section>

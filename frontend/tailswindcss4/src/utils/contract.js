@@ -1,7 +1,7 @@
 import { BrowserProvider, Contract } from 'ethers'
 import healthExchangeAbi from '../../../../artifacts/contracts/HealthExchange.sol/HealthExchange.json'
 
-const CONTRACT_ADDRESS = '0x9A9f2CCfdE556A7E9Ff0848998Aa4a0CFD8863AE'
+const CONTRACT_ADDRESS = '0x5FbDB2315678afecb367f032d93F642f64180aa3'
 
 export const getContract = async () => {
   if (!window.ethereum) {
@@ -13,10 +13,10 @@ export const getContract = async () => {
   return new Contract(CONTRACT_ADDRESS, healthExchangeAbi.abi, signer)
 }
 
-export const uploadReport = async (cid, description) => {
+export const uploadReport = async (cid, description, encryptionIV, fileHash) => {
   try {
     const contract = await getContract()
-    const tx = await contract.uploadReport(cid, description)
+    const tx = await contract.uploadReport(cid, description, encryptionIV, fileHash)
     await tx.wait()
     return { success: true, txHash: tx.hash }
   } catch (error) {
@@ -37,7 +37,10 @@ export const getPatientReports = async () => {
         cid: report.cid || report[0],
         uploader: report.uploader || report[1], 
         timestamp: report.timestamp || report[2],
-        description: report.description || report[3]
+        description: report.description || report[3],
+        encryptionIV: report.encryptionIV || report[4],
+        fileHash: report.fileHash || report[5],
+        isEncrypted: report.isEncrypted || report[6]
       })
       
       // Handle BigInt timestamp conversion
@@ -50,7 +53,10 @@ export const getPatientReports = async () => {
         cid: report.cid || report[0],
         uploader: report.uploader || report[1],
         timestamp: timestamp,
-        description: report.description || report[3]
+        description: report.description || report[3],
+        encryptionIV: report.encryptionIV || report[4],
+        fileHash: report.fileHash || report[5],
+        isEncrypted: report.isEncrypted || report[6]
       }
     })
     
@@ -99,7 +105,10 @@ export const getPatientReportsByDoctor = async (patientHhNumber) => {
         cid: report.cid || report[0],
         uploader: report.uploader || report[1], 
         timestamp: report.timestamp || report[2],
-        description: report.description || report[3]
+        description: report.description || report[3],
+        encryptionIV: report.encryptionIV || report[4],
+        fileHash: report.fileHash || report[5],
+        isEncrypted: report.isEncrypted || report[6]
       })
       
       // Handle BigInt timestamp conversion
@@ -112,7 +121,10 @@ export const getPatientReportsByDoctor = async (patientHhNumber) => {
         cid: report.cid || report[0],
         uploader: report.uploader || report[1],
         timestamp: timestamp,
-        description: report.description || report[3]
+        description: report.description || report[3],
+        encryptionIV: report.encryptionIV || report[4],
+        fileHash: report.fileHash || report[5],
+        isEncrypted: report.isEncrypted || report[6]
       }
     })
     
@@ -123,10 +135,10 @@ export const getPatientReportsByDoctor = async (patientHhNumber) => {
   }
 }
 
-export const addReportToPatient = async (patientHhNumber, cid, description) => {
+export const addReportToPatient = async (patientHhNumber, cid, description, encryptionIV, fileHash) => {
   try {
     const contract = await getContract()
-    const tx = await contract.addReportToPatient(parseInt(patientHhNumber), cid, description)
+    const tx = await contract.addReportToPatient(parseInt(patientHhNumber), cid, description, encryptionIV, fileHash)
     await tx.wait()
     return { success: true, txHash: tx.hash }
   } catch (error) {

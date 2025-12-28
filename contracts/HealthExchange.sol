@@ -16,10 +16,13 @@ contract HealthExchange {
     }
 
     struct Report {
-        string cid; // IPFS hash from Pinata
+        string cid; // IPFS hash from Pinata (encrypted file)
         address uploader;
         uint256 timestamp;
         string description;
+        string encryptionIV; // Base64 encoded IV for decryption
+        string fileHash; // Original file hash for key generation
+        bool isEncrypted; // Flag to indicate if file is encrypted
     }
 
     struct AuditLog {
@@ -73,17 +76,17 @@ contract HealthExchange {
     }
 
     // --- Report Management ---
-    function uploadReport(string memory cid, string memory description) external onlyRole(Role.Patient) userExists {
-        patientReports[msg.sender].push(Report(cid, msg.sender, block.timestamp, description));
+    function uploadReport(string memory cid, string memory description, string memory encryptionIV, string memory fileHash) external onlyRole(Role.Patient) userExists {
+        patientReports[msg.sender].push(Report(cid, msg.sender, block.timestamp, description, encryptionIV, fileHash, true));
         emit ReportUploaded(msg.sender, cid, msg.sender);
         _logAudit(msg.sender, "UPLOAD_REPORT", users[msg.sender].hhNumber, cid);
     }
 
-    function addReportToPatient(uint256 hhNumber, string memory cid, string memory description) external userExists hhExists(hhNumber) {
+    function addReportToPatient(uint256 hhNumber, string memory cid, string memory description, string memory encryptionIV, string memory fileHash) external userExists hhExists(hhNumber) {
         require(users[msg.sender].role == Role.Doctor || users[msg.sender].role == Role.Hospital, "Only doctor or hospital");
         require(reportAccess[hhNumber][msg.sender], "No access to patient");
         address patient = hhToAddress[hhNumber];
-        patientReports[patient].push(Report(cid, msg.sender, block.timestamp, description));
+        patientReports[patient].push(Report(cid, msg.sender, block.timestamp, description, encryptionIV, fileHash, true));
         emit ReportUploaded(patient, cid, msg.sender);
         _logAudit(msg.sender, "ADD_REPORT", hhNumber, cid);
     }

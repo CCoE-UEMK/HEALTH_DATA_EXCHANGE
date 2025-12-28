@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import LogoutButton from '../../components/LogoutButton'
 import { getPatientReports, getUserByAddress } from '../../utils/contract'
-import { getPinataUrl } from '../../utils/pinata'
+import { openEncryptedFile, canUserDecryptFile, verifyFileAccess } from '../../utils/encryptedFileHandler'
 import { debugReportData } from '../../utils/debug'
 
 const PatientReports = () => {
@@ -112,30 +112,44 @@ const PatientReports = () => {
     }
   }
 
-  const handleViewReport = (cid) => {
-    console.log('Opening report with CID:', cid)
-    if (!cid) {
+  const handleViewReport = async (report) => {
+    console.log('Opening encrypted report:', report)
+    
+    if (!report.cid) {
       alert('Report file not available')
       return
     }
     
-    const url = getPinataUrl(cid)
-    console.log('Generated URL:', url)
-    
-    if (!url) {
-      alert('Unable to generate file URL')
+    if (!report.isEncrypted) {
+      // Handle legacy unencrypted files
+      const url = `https://gateway.pinata.cloud/ipfs/${report.cid}`
+      window.open(url, '_blank')
       return
     }
     
-    // Try to open the URL, with fallback to alternative gateways
+    // Check if user can decrypt the file (patients can always view their own files)
+    if (!canUserDecryptFile(report.uploader, user.wallet, true)) {
+      alert('You do not have permission to view this file')
+      return
+    }
+    
     try {
-      window.location.href = url
+      // For patient viewing their own reports, always use patient's wallet for decryption
+      // This works for both patient-uploaded files and doctor/hospital-uploaded files
+      // because we now encrypt all files using the patient's wallet address
+      await openEncryptedFile(
+        report.cid,
+        report.encryptionIV,
+        report.fileHash,
+        user.wallet, // Always use patient's wallet for decryption
+        {
+          originalName: `Report_${report.description || 'Unknown'}.pdf`,
+          mimeType: 'application/pdf'
+        }
+      )
     } catch (error) {
-      console.error('Error opening report:', error)
-      // Fallback to IPFS.io gateway
-      const fallbackUrl = `https://ipfs.io/ipfs/${cid}`
-      console.log('Trying fallback URL:', fallbackUrl)
-      window.location.href = fallbackUrl
+      console.error('Error opening encrypted report:', error)
+      alert(`Failed to open report: ${error.message}`)
     }
   }
 
@@ -223,11 +237,14 @@ const PatientReports = () => {
                       <div className="text-sm text-gray-500 space-y-1">
                         <p>Uploaded: {formatDate(report.timestamp)}</p>
                         <p>Uploader: {report.uploaderName}</p>
+                        {report.isEncrypted && (
+                          <p className="text-green-600 font-medium">🔒 Encrypted</p>
+                        )}
                       </div>
                     </div>
                     <div className="flex gap-2">
                       <button
-                        onClick={() => handleViewReport(report.cid)}
+                        onClick={() => handleViewReport(report)}
                         className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition"
                       >
                         View Report

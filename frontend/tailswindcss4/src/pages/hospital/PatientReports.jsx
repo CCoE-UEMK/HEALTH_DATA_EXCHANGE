@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import LogoutButton from '../../components/LogoutButton'
 import { getPatientReportsByDoctor } from '../../utils/contract'
+import { openEncryptedFile, verifyFileAccess } from '../../utils/encryptedFileHandler'
 
 const PatientReports = () => {
   const navigate = useNavigate()
@@ -78,25 +79,41 @@ const PatientReports = () => {
     }
   }
 
-  const openReport = (cid) => {
-    console.log('Opening report with CID:', cid)
-    if (!cid) {
+  const openReport = async (report) => {
+    console.log('Hospital accessing report:', report)
+    
+    if (!report.cid) {
       alert('Report file not available')
       return
     }
     
-    const url = `https://gateway.pinata.cloud/ipfs/${cid}`
-    console.log('Generated URL:', url)
+    if (!report.isEncrypted) {
+      // Handle legacy unencrypted files
+      const url = `https://gateway.pinata.cloud/ipfs/${report.cid}`
+      window.open(url, '_blank')
+      return
+    }
     
-    // Try to open the URL, with fallback to alternative gateways
+    // Verify hospital has access to this patient's reports
+    // Since we're already in the patient reports page, access has been verified by the smart contract
+    console.log('Hospital has verified access to patient reports')
+    
     try {
-      window.location.href = url
+      // For hospitals viewing patient files, use the PATIENT's wallet address for decryption
+      // because all files (including hospital-uploaded ones) are now encrypted with patient's key
+      await openEncryptedFile(
+        report.cid,
+        report.encryptionIV,
+        report.fileHash,
+        patient.wallet, // Use PATIENT's wallet address for decryption
+        {
+          originalName: `Patient_Report_${report.description || 'Unknown'}.pdf`,
+          mimeType: 'application/pdf'
+        }
+      )
     } catch (error) {
-      console.error('Error opening report:', error)
-      // Fallback to IPFS.io gateway
-      const fallbackUrl = `https://ipfs.io/ipfs/${cid}`
-      console.log('Trying fallback URL:', fallbackUrl)
-      window.location.href = fallbackUrl
+      console.error('Error opening encrypted report:', error)
+      alert(`Failed to open report: ${error.message}`)
     }
   }
 
@@ -162,6 +179,16 @@ const PatientReports = () => {
             </div>
           </div>
 
+          <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+            <div className="flex items-center">
+              <div className="text-green-600 text-xl mr-3">🔒</div>
+              <div>
+                <h3 className="text-green-800 font-semibold">Privacy Protected</h3>
+                <p className="text-green-700 text-sm">Files can only be viewed, not downloaded, to ensure patient privacy and data security.</p>
+              </div>
+            </div>
+          </div>
+
           {loading ? (
             <div className="text-center py-12">
               <div className="text-2xl mb-4">⏳</div>
@@ -219,6 +246,11 @@ const PatientReports = () => {
                             Has File
                           </span>
                         )}
+                        {report.isEncrypted && (
+                          <span className="text-sm bg-purple-100 text-purple-800 px-2 py-1 rounded">
+                            🔒 Encrypted
+                          </span>
+                        )}
                       </div>
                       
                       <h3 className="text-lg font-semibold text-gray-800 mb-2">
@@ -233,7 +265,7 @@ const PatientReports = () => {
                     <div className="flex gap-2 ml-4">
                       {report.cid && (
                         <button
-                          onClick={() => openReport(report.cid)}
+                          onClick={() => openReport(report)}
                           className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition text-sm"
                         >
                           View File
