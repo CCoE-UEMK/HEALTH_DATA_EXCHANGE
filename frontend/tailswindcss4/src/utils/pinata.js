@@ -42,5 +42,20 @@ export const uploadToPinata = async (file, metadata = {}) => {
 }
 
 export const getPinataUrl = (ipfsHash) => {
-  return `https://gateway.pinata.cloud/ipfs/${ipfsHash}`
+  if (!ipfsHash) {
+    console.error('No IPFS hash provided')
+    return null
+  }
+  
+  // Try multiple gateways for better reliability
+  const gateways = [
+    `https://gateway.pinata.cloud/ipfs/${ipfsHash}`,
+    `https://ipfs.io/ipfs/${ipfsHash}`,
+    `https://cloudflare-ipfs.com/ipfs/${ipfsHash}`
+  ]
+  
+  console.log('Available gateway URLs:', gateways)
+  
+  // Return the primary gateway (Pinata)
+  return gateways[0]
 } 

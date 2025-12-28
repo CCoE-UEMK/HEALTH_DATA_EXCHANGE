@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import LogoutButton from '../../components/LogoutButton'
-import { getPatientReports } from '../../utils/contract'
+import { getPatientReports, getUserByAddress } from '../../utils/contract'
 import { getPinataUrl } from '../../utils/pinata'
+import { debugReportData } from '../../utils/debug'
 
 const PatientReports = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const [user, setUser] = useState(null)
   const [reports, setReports] = useState([])
+  const [reportsWithNames, setReportsWithNames] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -45,6 +47,31 @@ const PatientReports = () => {
       const result = await getPatientReports()
       if (result.success) {
         setReports(result.reports)
+        
+        // Debug the raw report data
+        debugReportData(result.reports, 'Patient Reports - Raw Data')
+        
+        // Fetch uploader names for each report
+        const reportsWithUploaderNames = await Promise.all(
+          result.reports.map(async (report, index) => {
+            console.log(`Processing report ${index}:`, report)
+            try {
+              const uploaderResult = await getUserByAddress(report.uploader)
+              return {
+                ...report,
+                uploaderName: uploaderResult.success ? uploaderResult.user.name : 'Unknown User'
+              }
+            } catch (err) {
+              console.error('Error fetching uploader name:', err)
+              return {
+                ...report,
+                uploaderName: 'Unknown User'
+              }
+            }
+          })
+        )
+        
+        setReportsWithNames(reportsWithUploaderNames)
       } else {
         setError(result.error)
       }
@@ -57,12 +84,59 @@ const PatientReports = () => {
   }
 
   const formatDate = (timestamp) => {
-    return new Date(parseInt(timestamp) * 1000).toLocaleDateString()
+    try {
+      if (!timestamp) return 'N/A'
+      
+      // Handle both string and BigInt timestamps
+      let timestampNum
+      if (typeof timestamp === 'bigint') {
+        timestampNum = Number(timestamp)
+      } else if (typeof timestamp === 'string') {
+        timestampNum = parseInt(timestamp)
+      } else {
+        timestampNum = timestamp
+      }
+      
+      // Convert to milliseconds if it's in seconds
+      const date = new Date(timestampNum * 1000)
+      
+      // Check if date is valid
+      if (isNaN(date.getTime())) {
+        return 'Invalid Date'
+      }
+      
+      return date.toLocaleDateString() + ' ' + date.toLocaleTimeString()
+    } catch (error) {
+      console.error('Date formatting error:', error)
+      return 'Invalid Date'
+    }
   }
 
   const handleViewReport = (cid) => {
+    console.log('Opening report with CID:', cid)
+    if (!cid) {
+      alert('Report file not available')
+      return
+    }
+    
     const url = getPinataUrl(cid)
-    window.open(url, '_blank')
+    console.log('Generated URL:', url)
+    
+    if (!url) {
+      alert('Unable to generate file URL')
+      return
+    }
+    
+    // Try to open the URL, with fallback to alternative gateways
+    try {
+      window.location.href = url
+    } catch (error) {
+      console.error('Error opening report:', error)
+      // Fallback to IPFS.io gateway
+      const fallbackUrl = `https://ipfs.io/ipfs/${cid}`
+      console.log('Trying fallback URL:', fallbackUrl)
+      window.location.href = fallbackUrl
+    }
   }
 
   if (!user) {
@@ -136,9 +210,9 @@ const PatientReports = () => {
           ) : (
             <div className="space-y-4">
               <h2 className="text-xl font-semibold text-gray-800 mb-4">
-                Your Health Reports ({reports.length})
+                Your Health Reports ({reportsWithNames.length})
               </h2>
-              {reports.map((report, index) => (
+              {reportsWithNames.map((report, index) => (
                 <div key={index} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition">
                   <div className="flex items-center justify-between">
                     <div className="flex-1">
@@ -148,8 +222,7 @@ const PatientReports = () => {
                       <p className="text-gray-600 mb-2">{report.description}</p>
                       <div className="text-sm text-gray-500 space-y-1">
                         <p>Uploaded: {formatDate(report.timestamp)}</p>
-                        <p>IPFS Hash: {report.cid}</p>
-                        <p>Uploader: {report.uploader}</p>
+                        <p>Uploader: {report.uploaderName}</p>
                       </div>
                     </div>
                     <div className="flex gap-2">

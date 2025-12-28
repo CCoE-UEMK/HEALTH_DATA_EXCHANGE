@@ -74,7 +74,7 @@ const PatientUpload = () => {
         throw new Error(`Blockchain upload failed: ${blockchainResult.error}`)
       }
       
-      setMessage(`Report uploaded successfully! IPFS Hash: ${pinataResult.ipfsHash}`)
+      setMessage('Report uploaded successfully!')
       
       // Reset form
       setSelectedFile(null)

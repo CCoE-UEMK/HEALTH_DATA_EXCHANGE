@@ -50,15 +50,53 @@ const PatientReports = () => {
   }
 
   const formatDate = (timestamp) => {
-    if (!timestamp) return 'N/A'
-    const date = new Date(parseInt(timestamp) * 1000)
-    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString()
+    try {
+      if (!timestamp) return 'N/A'
+      
+      // Handle both string and BigInt timestamps
+      let timestampNum
+      if (typeof timestamp === 'bigint') {
+        timestampNum = Number(timestamp)
+      } else if (typeof timestamp === 'string') {
+        timestampNum = parseInt(timestamp)
+      } else {
+        timestampNum = timestamp
+      }
+      
+      // Convert to milliseconds if it's in seconds
+      const date = new Date(timestampNum * 1000)
+      
+      // Check if date is valid
+      if (isNaN(date.getTime())) {
+        return 'Invalid Date'
+      }
+      
+      return date.toLocaleDateString() + ' ' + date.toLocaleTimeString()
+    } catch (error) {
+      console.error('Date formatting error:', error)
+      return 'Invalid Date'
+    }
   }
 
   const openReport = (cid) => {
-    if (cid) {
-      const url = `https://gateway.pinata.cloud/ipfs/${cid}`
-      window.open(url, '_blank')
+    console.log('Opening report with CID:', cid)
+    if (!cid) {
+      alert('Report file not available')
+      return
+    }
+    
+    const url = `https://gateway.pinata.cloud/ipfs/${cid}`
+    console.log('Generated URL:', url)
+    
+    // Try to open the URL, with fallback to alternative gateways
+    try {
+      window.location.href = url
+    } catch (error) {
+      console.error('Error opening report:', error)
+      // Fallback to IPFS.io gateway
+      const fallbackUrl = `https://ipfs.io/ipfs/${cid}`
+      console.log('Trying fallback URL:', fallbackUrl)
+      window.location.href = fallbackUrl
     }
   }
 
@@ -189,9 +227,6 @@ const PatientReports = () => {
                       
                       <div className="text-sm text-gray-600 space-y-1">
                         <p><strong>Date:</strong> {formatDate(report.timestamp)}</p>
-                        {report.cid && (
-                          <p><strong>File ID:</strong> {report.cid}</p>
-                        )}
                       </div>
                     </div>
                     

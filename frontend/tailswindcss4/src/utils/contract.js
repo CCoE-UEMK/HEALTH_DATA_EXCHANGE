@@ -1,7 +1,7 @@
 import { BrowserProvider, Contract } from 'ethers'
 import healthExchangeAbi from '../../../../artifacts/contracts/HealthExchange.sol/HealthExchange.json'
 
-const CONTRACT_ADDRESS = '0x5FbDB2315678afecb367f032d93F642f64180aa3'
+const CONTRACT_ADDRESS = '0x9A9f2CCfdE556A7E9Ff0848998Aa4a0CFD8863AE'
 
 export const getContract = async () => {
   if (!window.ethereum) {
@@ -29,7 +29,32 @@ export const getPatientReports = async () => {
   try {
     const contract = await getContract()
     const reports = await contract.viewMyReports()
-    return { success: true, reports }
+    console.log('Raw reports from contract:', reports)
+    
+    // Convert the reports to a more usable format
+    const formattedReports = reports.map((report, index) => {
+      console.log(`Report ${index}:`, {
+        cid: report.cid || report[0],
+        uploader: report.uploader || report[1], 
+        timestamp: report.timestamp || report[2],
+        description: report.description || report[3]
+      })
+      
+      // Handle BigInt timestamp conversion
+      let timestamp = report.timestamp || report[2]
+      if (typeof timestamp === 'bigint') {
+        timestamp = timestamp.toString()
+      }
+      
+      return {
+        cid: report.cid || report[0],
+        uploader: report.uploader || report[1],
+        timestamp: timestamp,
+        description: report.description || report[3]
+      }
+    })
+    
+    return { success: true, reports: formattedReports }
   } catch (error) {
     console.error('Get reports error:', error)
     return { success: false, error: error.message }
@@ -66,7 +91,32 @@ export const getPatientReportsByDoctor = async (patientHhNumber) => {
   try {
     const contract = await getContract()
     const reports = await contract.getReports(parseInt(patientHhNumber))
-    return { success: true, reports }
+    console.log('Raw reports from contract (doctor view):', reports)
+    
+    // Convert the reports to a more usable format
+    const formattedReports = reports.map((report, index) => {
+      console.log(`Doctor Report ${index}:`, {
+        cid: report.cid || report[0],
+        uploader: report.uploader || report[1], 
+        timestamp: report.timestamp || report[2],
+        description: report.description || report[3]
+      })
+      
+      // Handle BigInt timestamp conversion
+      let timestamp = report.timestamp || report[2]
+      if (typeof timestamp === 'bigint') {
+        timestamp = timestamp.toString()
+      }
+      
+      return {
+        cid: report.cid || report[0],
+        uploader: report.uploader || report[1],
+        timestamp: timestamp,
+        description: report.description || report[3]
+      }
+    })
+    
+    return { success: true, reports: formattedReports }
   } catch (error) {
     console.error('Get patient reports error:', error)
     return { success: false, error: error.message }
@@ -144,6 +194,33 @@ export const getUserByHhNumber = async (hhNumber) => {
     return { success: true, user: userData }
   } catch (error) {
     console.error('Get user error:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+export const getUserByAddress = async (address) => {
+  try {
+    const contract = await getContract()
+    const user = await contract.users(address)
+    
+    if (!user.exists) {
+      return { success: false, error: 'User not found' }
+    }
+    
+    const userData = {
+      name: user[0],
+      email: user[1],
+      phone: user[2],
+      hhNumber: user[3].toString(),
+      addr: user[4],
+      role: user[5].toString(),
+      wallet: user[6],
+      exists: user[7]
+    }
+    
+    return { success: true, user: userData }
+  } catch (error) {
+    console.error('Get user by address error:', error)
     return { success: false, error: error.message }
   }
 } 
