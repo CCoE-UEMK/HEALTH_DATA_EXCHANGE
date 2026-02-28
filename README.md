@@ -212,6 +212,7 @@ terminal 3
 cd frontend/tailswindcss4
 npm run dev
 
+# OPTIONAL XDC PAY
 
 
 6. **Configure MetaMask**
