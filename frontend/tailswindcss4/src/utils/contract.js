@@ -28,7 +28,15 @@ export const uploadReport = async (cid, description, encryptionIV, fileHash) => 
 export const getPatientReports = async () => {
   try {
     const contract = await getContract()
-    const reports = await contract.viewMyReports()
+    // Get current user's HH number first
+    const provider = new BrowserProvider(window.ethereum)
+    const signer = await provider.getSigner()
+    const userAddress = await signer.getAddress()
+    const user = await contract.users(userAddress)
+    const hhNumber = user.hhNumber
+    
+    // Use getReports instead of viewMyReports to get ALL reports (patient + doctor/hospital uploaded)
+    const reports = await contract.getReports(hhNumber)
     console.log('Raw reports from contract:', reports)
     
     // Convert the reports to a more usable format
