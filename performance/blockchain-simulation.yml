@@ -1,0 +1,86 @@
+config:
+  target: "http://localhost:5173"
+  phases:
+    - duration: 30
+      arrivalRate: 2
+      name: "Blockchain interaction simulation"
+  processor: "./helpers.js"
+
+scenarios:
+  # 2. Blockchain Interactions (Simulated)
+  # Note: These test the frontend's handling of blockchain operations
+  # Actual blockchain performance should be tested separately with Hardhat
+  
+  - name: "Patient Registration with Blockchain"
+    weight: 2
+    flow:
+      - get:
+          url: "/register"
+      - think: 2
+      - function: "simulateBlockchainCall"
+      - think: 1
+      - get:
+          url: "/patient/dashboard"
+
+  - name: "Grant Permission Flow"
+    weight: 3
+    flow:
+      - get:
+          url: "/patient/permissions"
+      - think: 2
+      - function: "generateDoctorId"
+      - function: "simulateBlockchainCall"
+      - think: 1
+
+  - name: "Doctor Access Patient Records"
+    weight: 3
+    flow:
+      - get:
+          url: "/doctor/patients"
+      - think: 2
+      - function: "generatePatientId"
+      - function: "simulateBlockchainCall"
+      - think: 2
+      - get:
+          url: "/doctor/patient-reports"
+
+  - name: "Add Prescription with Blockchain"
+    weight: 2
+    flow:
+      - get:
+          url: "/doctor/add-prescription"
+      - think: 3
+      - function: "simulateBlockchainCall"
+      - think: 1
+
+  # 3. File Operations (Simulated IPFS)
+  - name: "Upload Medical Report"
+    weight: 2
+    flow:
+      - get:
+          url: "/patient/upload"
+      - think: 2
+      - function: "simulateIPFSUpload"
+      - function: "simulateBlockchainCall"
+      - think: 1
+      - get:
+          url: "/patient/reports"
+
+  - name: "View Encrypted Reports"
+    weight: 3
+    flow:
+      - get:
+          url: "/patient/reports"
+      - think: 2
+      - function: "simulateIPFSUpload"
+      - think: 2
+
+  - name: "Emergency Data Access"
+    weight: 1
+    flow:
+      - get:
+          url: "/hospital/emergency-share"
+      - think: 1
+      - function: "simulateBlockchainCall"
+      - function: "simulateIPFSUpload"
+      - think: 2

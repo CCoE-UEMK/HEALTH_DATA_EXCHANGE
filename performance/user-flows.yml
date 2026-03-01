@@ -1,0 +1,131 @@
+config:
+  target: "http://localhost:5173"
+  phases:
+    - duration: 60
+      arrivalRate: 3
+      name: "User flow testing"
+  processor: "./helpers.js"
+  plugins:
+    expect: {}
+
+scenarios:
+  # 4. Critical User Flows - Patient Journey
+  - name: "Patient Complete Flow"
+    weight: 3
+    flow:
+      - get:
+          url: "/"
+          expect:
+            - statusCode: 200
+      - think: 2
+      
+      - get:
+          url: "/register"
+          expect:
+            - statusCode: 200
+      - think: 3
+      
+      - get:
+          url: "/login"
+          expect:
+            - statusCode: 200
+      - think: 2
+      
+      - get:
+          url: "/patient/dashboard"
+          expect:
+            - statusCode: 200
+      - think: 5
+      
+      - get:
+          url: "/patient/upload"
+          expect:
+            - statusCode: 200
+      - think: 3
+      
+      - get:
+          url: "/patient/reports"
+          expect:
+            - statusCode: 200
+      - think: 4
+      
+      - get:
+          url: "/patient/permissions"
+          expect:
+            - statusCode: 200
+      - think: 3
+
+  # Doctor Journey
+  - name: "Doctor Complete Flow"
+    weight: 2
+    flow:
+      - get:
+          url: "/login"
+          expect:
+            - statusCode: 200
+      - think: 2
+      
+      - get:
+          url: "/doctor/dashboard"
+          expect:
+            - statusCode: 200
+      - think: 5
+      
+      - get:
+          url: "/doctor/patients"
+          expect:
+            - statusCode: 200
+      - think: 4
+      
+      - get:
+          url: "/doctor/add-prescription"
+          expect:
+            - statusCode: 200
+      - think: 3
+
+  # Hospital Journey
+  - name: "Hospital Complete Flow"
+    weight: 2
+    flow:
+      - get:
+          url: "/login"
+          expect:
+            - statusCode: 200
+      - think: 2
+      
+      - get:
+          url: "/hospital/dashboard"
+          expect:
+            - statusCode: 200
+      - think: 5
+      
+      - get:
+          url: "/hospital/patients"
+          expect:
+            - statusCode: 200
+      - think: 4
+      
+      - get:
+          url: "/hospital/emergency-share"
+          expect:
+            - statusCode: 200
+      - think: 2
+
+  # Navigation stress test
+  - name: "Rapid Navigation"
+    weight: 1
+    flow:
+      - get:
+          url: "/"
+      - think: 0.5
+      - get:
+          url: "/about"
+      - think: 0.5
+      - get:
+          url: "/contact"
+      - think: 0.5
+      - get:
+          url: "/login"
+      - think: 0.5
+      - get:
+          url: "/register"

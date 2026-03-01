@@ -1,0 +1,77 @@
+config:
+  target: "http://localhost:5173"
+  phases:
+    - duration: 60
+      arrivalRate: 5
+      name: "Warm up"
+    - duration: 120
+      arrivalRate: 10
+      name: "Sustained load"
+    - duration: 60
+      arrivalRate: 20
+      name: "Spike test"
+  processor: "./helpers.js"
+
+scenarios:
+  # 1. Frontend Load Testing - Static Pages
+  - name: "Landing Page Load"
+    weight: 3
+    flow:
+      - get:
+          url: "/"
+          capture:
+            - json: "$"
+              as: "landingPage"
+      - think: 2
+
+  - name: "Login Page Load"
+    weight: 2
+    flow:
+      - get:
+          url: "/login"
+      - think: 1
+
+  - name: "Register Page Load"
+    weight: 2
+    flow:
+      - get:
+          url: "/register"
+      - think: 1
+
+  - name: "About Page Load"
+    weight: 1
+    flow:
+      - get:
+          url: "/about"
+      - think: 1
+
+  # 2. Dashboard Access (simulating authenticated users)
+  - name: "Patient Dashboard Access"
+    weight: 2
+    flow:
+      - get:
+          url: "/patient/dashboard"
+      - think: 3
+
+  - name: "Doctor Dashboard Access"
+    weight: 2
+    flow:
+      - get:
+          url: "/doctor/dashboard"
+      - think: 3
+
+  - name: "Hospital Dashboard Access"
+    weight: 1
+    flow:
+      - get:
+          url: "/hospital/dashboard"
+      - think: 3
+
+  # 3. Static Asset Loading
+  - name: "Asset Loading Performance"
+    weight: 1
+    flow:
+      - get:
+          url: "/vite.svg"
+      - get:
+          url: "/src/assets/react.svg"

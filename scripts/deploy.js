@@ -1,4 +1,7 @@
-const { ethers } = require("hardhat");
+import hre from "hardhat";
+import fs from 'fs';
+
+const { ethers } = hre;
 
 async function main() {
   console.log("🚀 Deploying HealthExchange contract...");
@@ -24,7 +27,6 @@ async function main() {
   console.log("🔗 Transaction hash:", healthExchange.deploymentTransaction().hash);
   
   // Save the address to a file for easy access
-  const fs = require('fs');
   const deploymentInfo = {
     contractAddress: contractAddress,
     deploymentTime: new Date().toISOString(),

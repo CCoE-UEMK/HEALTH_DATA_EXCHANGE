@@ -1,0 +1,28 @@
+config:
+  target: "http://localhost:5173"
+  phases:
+    - duration: 20
+      arrivalRate: 5
+      name: "Quick test"
+
+scenarios:
+  - name: "Landing Page Load"
+    weight: 3
+    flow:
+      - get:
+          url: "/"
+      - think: 1
+
+  - name: "Login Page Load"
+    weight: 2
+    flow:
+      - get:
+          url: "/login"
+      - think: 1
+
+  - name: "Patient Dashboard"
+    weight: 2
+    flow:
+      - get:
+          url: "/patient/dashboard"
+      - think: 2

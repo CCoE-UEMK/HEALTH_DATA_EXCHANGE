@@ -4,15 +4,34 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "perf:frontend": "artillery run performance/frontend-load.yml",
+    "perf:flows": "artillery run performance/user-flows.yml",
+    "perf:blockchain": "artillery run performance/blockchain-simulation.yml",
+    "perf:all": "artillery run performance/frontend-load.yml && artillery run performance/user-flows.yml",
+    "perf:report": "artillery run performance/frontend-load.yml --output performance/reports/report.json && artillery report performance/reports/report.json"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "devDependencies": {
-    "@nomicfoundation/hardhat-toolbox": "^6.0.0",
-    "hardhat": "^2.25.0",
+    "@nomicfoundation/hardhat-chai-matchers": "^2.0.0",
+    "@nomicfoundation/hardhat-ethers": "^3.0.0",
+    "@nomicfoundation/hardhat-network-helpers": "^1.0.0",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@nomicfoundation/hardhat-verify": "^2.0.0",
+    "@typechain/ethers-v6": "^0.5.0",
+    "@typechain/hardhat": "^9.0.0",
+    "@types/chai": "^4.3.0",
+    "@types/mocha": "^10.0.0",
+    "artillery": "^2.0.0",
+    "chai": "^4.3.0",
+    "ethers": "^6.16.0",
+    "hardhat": "^2.22.0",
+    "hardhat-gas-reporter": "^1.0.10",
+    "solidity-coverage": "^0.8.17",
+    "typechain": "^8.3.0",
     "tailwindcss": "^4.1.11"
   }
 }

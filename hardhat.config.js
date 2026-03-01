@@ -1,6 +1,6 @@
-require("@nomicfoundation/hardhat-toolbox");
+import pkg from "@nomicfoundation/hardhat-toolbox";
 
 /** @type import('hardhat/config').HardhatUserConfig */
-module.exports = {
+export default {
   solidity: "0.8.28",
 };
