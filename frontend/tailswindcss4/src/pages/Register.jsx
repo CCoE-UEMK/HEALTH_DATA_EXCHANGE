@@ -33,9 +33,9 @@ const Register = () => {
       const signer = await provider.getSigner()
       const contract = new Contract(CONTRACT_ADDRESS, healthExchangeAbi.abi, signer)
       
-      console.log({ name, email, phone, hhNumber, address, password, role, CONTRACT_ADDRESS, account: currentAccount })
+      console.log({ name, email, phone, hhNumber, address, role, CONTRACT_ADDRESS, account: currentAccount })
       
-      const tx = await contract.register(name, email, phone, parseInt(hhNumber), address, password, role)
+      const tx = await contract.register(name, email, phone, parseInt(hhNumber), address, role)
       await tx.wait()
       setMessage(`Registration successful! Account: ${currentAccount}`)
       setResetForm(true) // Reset the form after successful registration

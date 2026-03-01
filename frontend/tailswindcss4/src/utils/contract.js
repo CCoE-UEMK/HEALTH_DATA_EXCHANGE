@@ -33,7 +33,8 @@ export const getPatientReports = async () => {
     const signer = await provider.getSigner()
     const userAddress = await signer.getAddress()
     const user = await contract.users(userAddress)
-    const hhNumber = user.hhNumber
+    // New struct order: wallet, hhNumber, name, email, phone, addr, role, exists
+    const hhNumber = user[1] // hhNumber is now at index 1
     
     // Use getReports instead of viewMyReports to get ALL reports (patient + doctor/hospital uploaded)
     const reports = await contract.getReports(hhNumber)
@@ -84,13 +85,14 @@ export const getPatientsWithAccess = async (doctorAddress) => {
     const patients = []
     for (let i = 0; i < patientAddresses.length; i++) {
       const user = await contract.users(patientAddresses[i])
-      if (user.exists && user.role.toString() === '1') { // Role.Patient = 1
+      // New struct order: wallet, hhNumber, name, email, phone, addr, role, exists
+      if (user[7] && user[6].toString() === '1') { // exists and Role.Patient = 1
         patients.push({
-          hhNumber: user.hhNumber.toString(),
-          name: user.name,
-          email: user.email,
-          phone: user.phone,
-          wallet: user.wallet
+          hhNumber: user[1].toString(),
+          name: user[2],
+          email: user[3],
+          phone: user[4],
+          wallet: user[0]
         })
       }
     }
@@ -200,14 +202,15 @@ export const getUserByHhNumber = async (hhNumber) => {
     }
     
     const user = await contract.users(userAddress)
+    // New struct order: wallet, hhNumber, name, email, phone, addr, role, exists
     const userData = {
-      name: user[0],
-      email: user[1],
-      phone: user[2],
-      hhNumber: user[3].toString(),
-      addr: user[4],
-      role: user[5].toString(),
-      wallet: user[6],
+      wallet: user[0],
+      hhNumber: user[1].toString(),
+      name: user[2],
+      email: user[3],
+      phone: user[4],
+      addr: user[5],
+      role: user[6].toString(),
       exists: user[7]
     }
     
@@ -223,18 +226,19 @@ export const getUserByAddress = async (address) => {
     const contract = await getContract()
     const user = await contract.users(address)
     
-    if (!user.exists) {
+    // New struct order: wallet, hhNumber, name, email, phone, addr, role, exists
+    if (!user[7]) { // exists is at index 7
       return { success: false, error: 'User not found' }
     }
     
     const userData = {
-      name: user[0],
-      email: user[1],
-      phone: user[2],
-      hhNumber: user[3].toString(),
-      addr: user[4],
-      role: user[5].toString(),
-      wallet: user[6],
+      wallet: user[0],
+      hhNumber: user[1].toString(),
+      name: user[2],
+      email: user[3],
+      phone: user[4],
+      addr: user[5],
+      role: user[6].toString(),
       exists: user[7]
     }
     

@@ -30,17 +30,18 @@ const Login = () => {
       const user = await contract.users(userAddress)
       console.log('Raw user data from contract:', user)
       
-      if (parseInt(user[5]) !== role) throw new Error('Role does not match')
+      // New struct order: wallet, hhNumber, name, email, phone, addr, role, exists
+      if (parseInt(user[6]) !== role) throw new Error('Role does not match')
       
-      // Map the array-like structure to named properties
+      // Map the array-like structure to named properties (updated order)
       const userData = {
-        name: user[0],           // name
-        email: user[1],          // email
-        phone: user[2],          // phone
-        hhNumber: user[3].toString(), // hhNumber (BigNumber)
-        addr: user[4],           // addr
-        role: user[5].toString(), // role (BigNumber)
-        wallet: user[6],         // wallet
+        wallet: user[0],         // wallet
+        hhNumber: user[1].toString(), // hhNumber (BigNumber)
+        name: user[2],           // name
+        email: user[3],          // email
+        phone: user[4],          // phone
+        addr: user[5],           // addr
+        role: user[6].toString(), // role (BigNumber)
         exists: user[7]          // exists
       }
       

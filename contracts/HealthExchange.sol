@@ -4,14 +4,15 @@ pragma solidity ^0.8.20;
 contract HealthExchange {
     enum Role { None, Patient, Doctor, Hospital }
 
+    // Optimized struct with packed variables
     struct User {
+        address wallet;
+        uint256 hhNumber;
         string name;
         string email;
         string phone;
-        uint256 hhNumber;
         string addr;
         Role role;
-        address wallet;
         bool exists;
     }
 
@@ -33,12 +34,27 @@ contract HealthExchange {
         string details;
     }
 
+    // Custom errors (saves gas on reverts)
+    error AlreadyRegistered();
+    error InvalidHHNumber();
+    error HHNumberAlreadyUsed();
+    error UnauthorizedRole();
+    error UserNotRegistered();
+    error HHNumberNotFound();
+    error OnlyDoctorOrHospital();
+    error NoAccessToPatient();
+    error NoAccessToReports();
+    error NotYourHHNumber();
+    error InvalidGranteeRole();
+
     mapping(address => User) public users;
     mapping(uint256 => address) public hhToAddress;
     mapping(address => Report[]) public patientReports;
     mapping(uint256 => mapping(address => bool)) public reportAccess; // hhNumber => (doctor/hospital => access)
+    mapping(address => address[]) public doctorPatients; // NEW: doctor/hospital => patient addresses
+    mapping(address => mapping(address => bool)) private isDoctorPatient; // NEW: Quick lookup
     AuditLog[] public auditLogs;
-    address[] public allPatients; // NEW: Track all patient addresses
+    address[] public allPatients;
 
     // --- Events ---
     event UserRegistered(address indexed user, uint256 hhNumber, Role role);
@@ -49,42 +65,65 @@ contract HealthExchange {
 
     // --- Modifiers ---
     modifier onlyRole(Role _role) {
-        require(users[msg.sender].role == _role, "Unauthorized role");
+        if (users[msg.sender].role != _role) revert UnauthorizedRole();
         _;
     }
     modifier userExists() {
-        require(users[msg.sender].exists, "User not registered");
+        if (!users[msg.sender].exists) revert UserNotRegistered();
         _;
     }
     modifier hhExists(uint256 hhNumber) {
-        require(hhToAddress[hhNumber] != address(0), "HH number not found");
+        if (hhToAddress[hhNumber] == address(0)) revert HHNumberNotFound();
         _;
     }
 
     // --- Registration ---
-    function register(string memory name, string memory email, string memory phone, uint256 hhNumber, string memory addrStr, string memory password, Role role) external {
-        require(!users[msg.sender].exists, "Already registered");
-        require(hhNumber >= 100000 && hhNumber <= 999999, "Invalid HH number");
-        require(hhToAddress[hhNumber] == address(0), "HH number already used");
-        users[msg.sender] = User(name, email, phone, hhNumber, addrStr, role, msg.sender, true);
+    function register(
+        string calldata name, 
+        string calldata email, 
+        string calldata phone, 
+        uint256 hhNumber, 
+        string calldata addrStr, 
+        Role role
+    ) external {
+        if (users[msg.sender].exists) revert AlreadyRegistered();
+        if (hhNumber < 100000 || hhNumber > 999999) revert InvalidHHNumber();
+        if (hhToAddress[hhNumber] != address(0)) revert HHNumberAlreadyUsed();
+        
+        users[msg.sender] = User(msg.sender, hhNumber, name, email, phone, addrStr, role, true);
         hhToAddress[hhNumber] = msg.sender;
+        
         if (role == Role.Patient) {
             allPatients.push(msg.sender);
         }
+        
         emit UserRegistered(msg.sender, hhNumber, role);
         _logAudit(msg.sender, "REGISTER", hhNumber, "");
     }
 
     // --- Report Management ---
-    function uploadReport(string memory cid, string memory description, string memory encryptionIV, string memory fileHash) external onlyRole(Role.Patient) userExists {
+    function uploadReport(
+        string calldata cid, 
+        string calldata description, 
+        string calldata encryptionIV, 
+        string calldata fileHash
+    ) external onlyRole(Role.Patient) userExists {
         patientReports[msg.sender].push(Report(cid, msg.sender, block.timestamp, description, encryptionIV, fileHash, true));
         emit ReportUploaded(msg.sender, cid, msg.sender);
         _logAudit(msg.sender, "UPLOAD_REPORT", users[msg.sender].hhNumber, cid);
     }
 
-    function addReportToPatient(uint256 hhNumber, string memory cid, string memory description, string memory encryptionIV, string memory fileHash) external userExists hhExists(hhNumber) {
-        require(users[msg.sender].role == Role.Doctor || users[msg.sender].role == Role.Hospital, "Only doctor or hospital");
-        require(reportAccess[hhNumber][msg.sender], "No access to patient");
+    function addReportToPatient(
+        uint256 hhNumber, 
+        string calldata cid, 
+        string calldata description, 
+        string calldata encryptionIV, 
+        string calldata fileHash
+    ) external userExists hhExists(hhNumber) {
+        Role senderRole = users[msg.sender].role;
+        if (senderRole != Role.Doctor && senderRole != Role.Hospital) revert OnlyDoctorOrHospital();
+        if (!reportAccess[hhNumber][msg.sender]) revert NoAccessToPatient();
+        
         address patient = hhToAddress[hhNumber];
         patientReports[patient].push(Report(cid, msg.sender, block.timestamp, description, encryptionIV, fileHash, true));
         emit ReportUploaded(patient, cid, msg.sender);
@@ -92,43 +131,91 @@ contract HealthExchange {
     }
 
     function getReports(uint256 hhNumber) external view userExists hhExists(hhNumber) returns (Report[] memory) {
-        require(
-            users[msg.sender].role == Role.Patient && users[msg.sender].hhNumber == hhNumber ||
-            reportAccess[hhNumber][msg.sender],
-            "No access to reports"
-        );
+        User memory sender = users[msg.sender];
+        if (!(sender.role == Role.Patient && sender.hhNumber == hhNumber) && !reportAccess[hhNumber][msg.sender]) {
+            revert NoAccessToReports();
+        }
         address patient = hhToAddress[hhNumber];
         return patientReports[patient];
     }
 
     // --- Access Control ---
-    function grantAccess(uint256 patientHhNumber, uint256 granteeHhNumber) external onlyRole(Role.Patient) userExists hhExists(patientHhNumber) hhExists(granteeHhNumber) {
-        require(users[msg.sender].hhNumber == patientHhNumber, "Not your HH number");
+    function grantAccess(uint256 patientHhNumber, uint256 granteeHhNumber) 
+        external 
+        onlyRole(Role.Patient) 
+        userExists 
+        hhExists(patientHhNumber) 
+        hhExists(granteeHhNumber) 
+    {
+        if (users[msg.sender].hhNumber != patientHhNumber) revert NotYourHHNumber();
+        
         address grantee = hhToAddress[granteeHhNumber];
-        require(users[grantee].role == Role.Doctor || users[grantee].role == Role.Hospital, "Invalid grantee role");
+        Role granteeRole = users[grantee].role;
+        
+        if (granteeRole != Role.Doctor && granteeRole != Role.Hospital) revert InvalidGranteeRole();
+        
         reportAccess[patientHhNumber][grantee] = true;
+        
+        // Add to reverse mapping if not already present
+        if (!isDoctorPatient[grantee][msg.sender]) {
+            doctorPatients[grantee].push(msg.sender);
+            isDoctorPatient[grantee][msg.sender] = true;
+        }
+        
         emit AccessGranted(patientHhNumber, grantee);
-        _logAudit(msg.sender, "GRANT_ACCESS", patientHhNumber, _roleToString(users[grantee].role));
+        _logAudit(msg.sender, "GRANT_ACCESS", patientHhNumber, _roleToString(granteeRole));
     }
 
-    function revokeAccess(uint256 patientHhNumber, uint256 granteeHhNumber) external onlyRole(Role.Patient) userExists hhExists(patientHhNumber) hhExists(granteeHhNumber) {
-        require(users[msg.sender].hhNumber == patientHhNumber, "Not your HH number");
+    function revokeAccess(uint256 patientHhNumber, uint256 granteeHhNumber) 
+        external 
+        onlyRole(Role.Patient) 
+        userExists 
+        hhExists(patientHhNumber) 
+        hhExists(granteeHhNumber) 
+    {
+        if (users[msg.sender].hhNumber != patientHhNumber) revert NotYourHHNumber();
+        
         address grantee = hhToAddress[granteeHhNumber];
         reportAccess[patientHhNumber][grantee] = false;
+        
+        // Remove from reverse mapping
+        _removePatientFromDoctor(grantee, msg.sender);
+        
         emit AccessRevoked(patientHhNumber, grantee);
         _logAudit(msg.sender, "REVOKE_ACCESS", patientHhNumber, _roleToString(users[grantee].role));
     }
 
     // --- Doctor/Hospital Actions ---
     function removePatient(uint256 hhNumber) external onlyRole(Role.Doctor) userExists hhExists(hhNumber) {
-        require(reportAccess[hhNumber][msg.sender], "No access to patient");
+        if (!reportAccess[hhNumber][msg.sender]) revert NoAccessToPatient();
+        
         reportAccess[hhNumber][msg.sender] = false;
+        
+        // Remove from reverse mapping
+        address patient = hhToAddress[hhNumber];
+        _removePatientFromDoctor(msg.sender, patient);
+        
         _logAudit(msg.sender, "REMOVE_PATIENT", hhNumber, "");
     }
 
-    function emergencyShare(uint256 patientHhNumber, uint256 recipientHhNumber) external onlyRole(Role.Hospital) userExists hhExists(patientHhNumber) hhExists(recipientHhNumber) {
+    function emergencyShare(uint256 patientHhNumber, uint256 recipientHhNumber) 
+        external 
+        onlyRole(Role.Hospital) 
+        userExists 
+        hhExists(patientHhNumber) 
+        hhExists(recipientHhNumber) 
+    {
         address recipient = hhToAddress[recipientHhNumber];
+        address patient = hhToAddress[patientHhNumber];
+        
         reportAccess[patientHhNumber][recipient] = true;
+        
+        // Add to reverse mapping if not already present
+        if (!isDoctorPatient[recipient][patient]) {
+            doctorPatients[recipient].push(patient);
+            isDoctorPatient[recipient][patient] = true;
+        }
+        
         _logAudit(msg.sender, "EMERGENCY_SHARE", patientHhNumber, "");
     }
 
@@ -137,31 +224,23 @@ contract HealthExchange {
         return patientReports[msg.sender];
     }
 
-    function viewPatientReportsByHospital(uint256 patientHhNumber) external view onlyRole(Role.Hospital) userExists hhExists(patientHhNumber) returns (Report[] memory) {
-        require(reportAccess[patientHhNumber][msg.sender], "No access to patient reports");
+    function viewPatientReportsByHospital(uint256 patientHhNumber) 
+        external 
+        view 
+        onlyRole(Role.Hospital) 
+        userExists 
+        hhExists(patientHhNumber) 
+        returns (Report[] memory) 
+    {
+        if (!reportAccess[patientHhNumber][msg.sender]) revert NoAccessToPatient();
+        
         address patient = hhToAddress[patientHhNumber];
         return patientReports[patient];
     }
 
-    // --- Doctor View: Get all patients who have granted access to a doctor ---
+    // --- Optimized: Get all patients who have granted access to a doctor ---
     function getPatientsWithAccess(address doctor) public view returns (address[] memory) {
-        uint256 count = 0;
-        for (uint256 i = 0; i < allPatients.length; i++) {
-            uint256 hhNumber = users[allPatients[i]].hhNumber;
-            if (reportAccess[hhNumber][doctor]) {
-                count++;
-            }
-        }
-        address[] memory result = new address[](count);
-        uint256 idx = 0;
-        for (uint256 i = 0; i < allPatients.length; i++) {
-            uint256 hhNumber = users[allPatients[i]].hhNumber;
-            if (reportAccess[hhNumber][doctor]) {
-                result[idx] = allPatients[i];
-                idx++;
-            }
-        }
-        return result;
+        return doctorPatients[doctor];
     }
 
     // --- Audit Logging ---
@@ -180,4 +259,21 @@ contract HealthExchange {
         if (role == Role.Hospital) return "Hospital";
         return "None";
     }
-} 
+
+    // --- Internal Helper ---
+    function _removePatientFromDoctor(address doctor, address patient) internal {
+        if (!isDoctorPatient[doctor][patient]) return;
+        
+        address[] storage patients = doctorPatients[doctor];
+        uint256 len = patients.length;
+        
+        for (uint256 i = 0; i < len; ++i) {
+            if (patients[i] == patient) {
+                patients[i] = patients[len - 1];
+                patients.pop();
+                isDoctorPatient[doctor][patient] = false;
+                break;
+            }
+        }
+    }
+}
